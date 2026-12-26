@@ -157,3 +157,72 @@ test_that("Climate data from code works as expected", {
     tag = "PTPM_CON"
   ))
 })
+
+test_that("download_climate_stations binds non-empty station lists cleanly", {
+  mock_stations <- data.frame(
+    codigo = c("21180130", "21185090", "21190290"),
+    codigo_municipio = c("73148", "73148", "73148"),
+    codigo_departamento = c("73", "73", "73"),
+    longitud = c(-74.72, -74.70, -74.71),
+    latitud = c(4.15, 4.16, 4.17),
+    stringsAsFactors = FALSE
+  )
+
+  local_mocked_bindings(
+    retrieve_table = function(dataset_path, sep = ";") {
+      mock_stations
+    },
+    retrieve_climate = function(dataset_path, start_date, end_date) {
+      if (grepl("21185090", dataset_path, fixed = TRUE)) {
+        return(data.frame())
+      }
+      data.frame(
+        date = as.POSIXct(
+          c("2018-10-01 07:00:00", "2018-10-02 07:00:00"),
+          tz = "UTC"
+        ),
+        value = c(1.5, 2.0)
+      )
+    },
+    .package = "ColOpenData"
+  )
+
+  res_stations <- suppressMessages(
+    download_climate_stations(
+      stations = mock_stations,
+      start_date = "2018-10-01",
+      end_date = "2018-10-10",
+      tag = "PTPM_CON"
+    )
+  )
+  expect_s3_class(res_stations, "data.frame")
+  expect_identical(nrow(res_stations), 4L)
+  expect_identical(
+    res_stations[["station"]],
+    c("21180130", "21180130", "21190290", "21190290")
+  )
+  expect_named(
+    res_stations,
+    c("station", "longitude", "latitude", "date", "hour", "tag", "value")
+  )
+
+  res_climate <- suppressMessages(
+    download_climate(
+      code = "73148",
+      start_date = "2018-10-01",
+      end_date = "2018-10-10",
+      tag = "PTPM_CON"
+    )
+  )
+  expect_identical(res_climate, res_stations)
+
+  expect_error(
+    download_climate_stations(
+      stations = mock_stations,
+      start_date = "1900-01-01",
+      end_date = "1900-01-10",
+      tag = "PTPM_CON"
+    ),
+    "There is no available information for the requested dates"
+  )
+})

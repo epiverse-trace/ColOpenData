@@ -158,7 +158,7 @@ download_climate_stations <- function(stations, start_date, end_date, tag) {
       existing_data[["file"]])]
   }
 
-  climate_data <- list()
+  climate_data <- vector("list", length(path_stations))
   for (i in seq_along(path_stations)) {
     dataset_path <- file.path(path_data, path_stations[i])
     downloaded_station <- retrieve_climate(dataset_path)
@@ -181,7 +181,7 @@ download_climate_stations <- function(stations, start_date, end_date, tag) {
           value = station_filtered[["value"]],
           stringsAsFactors = FALSE
         )
-        climate_data <- rbind(climate_data, list(station_obs))
+        climate_data[[i]] <- station_obs
       }
     }
   }
